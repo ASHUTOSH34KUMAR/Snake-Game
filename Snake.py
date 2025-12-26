@@ -1,7 +1,6 @@
 import pygame
 import random
 import heapq  # Import the heapq module for efficient priority queue
-from collections import deque
 
 GRID_SIZE = 15
 CELL_SIZE = 30
@@ -58,14 +57,15 @@ class Snake:
             directions.remove(self.direction)
             for direction in directions:
                 next_position = self.get_next_position((x, y), direction)
-                if 0 <= next_position[0] < GRID_SIZE and 0 <= next_position[1] < GRID_SIZE and next_position not in self.positions:
+                if (0 <= next_position[0] < GRID_SIZE and 0 <= next_position[1] < GRID_SIZE 
+                        and next_position not in self.positions):
                     self.direction = direction
                     new = next_position
                     break
 
         # Check for collisions again after updating the direction
         if not (0 <= new[0] < GRID_SIZE and 0 <= new[1] < GRID_SIZE) or new in self.positions[1:]:
-            print("Snake length:", self.length)
+            print("Game Over: Snake length:", self.length)
             pygame.quit()
             quit()
 
@@ -106,12 +106,11 @@ class Snake:
             for next_direction in ["up", "down", "left", "right"]:
                 next_node = self.get_next_position(current, next_direction)
 
-                if not (0 <= next_node[0] < GRID_SIZE and 0 <= next_node[1] < GRID_SIZE) or next_node in visited:
-                    continue
-
-                new_path = path + [next_node]
-                new_cost = len(new_path) + heuristic(next_node, goal)
-                heapq.heappush(heap, (new_cost, next_node, new_path))
+                if (0 <= next_node[0] < GRID_SIZE and 0 <= next_node[1] < GRID_SIZE 
+                        and next_node not in visited):
+                    new_path = path + [next_node]
+                    new_cost = len(new_path) + heuristic(next_node, goal)
+                    heapq.heappush(heap, (new_cost, next_node, new_path))
 
         return None
 
@@ -133,15 +132,17 @@ def heuristic(a, b):
 
 # Draw the grid on the game surface
 def draw_grid(surface):
-    for i in range(0, GRID_SIZE):
-        for j in range(0, GRID_SIZE):
+    for i in range(GRID_SIZE):
+        for j in range(GRID_SIZE):
             pygame.draw.rect(surface, (255, 255, 255), (i * CELL_SIZE, j * CELL_SIZE, CELL_SIZE, CELL_SIZE), 1)
 
 # Create an instance of the Snake class
 snake = Snake()
 
 # Create the initial food position
-food = pygame.Rect(random.randint(0, GRID_SIZE - 1) * CELL_SIZE, random.randint(0, GRID_SIZE - 1) * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+food = pygame.Rect(random.randint(0, GRID_SIZE - 1) * CELL_SIZE, 
+                   random.randint(0, GRID_SIZE - 1) * CELL_SIZE, 
+                   CELL_SIZE, CELL_SIZE)
 
 # Game loop
 running = True
