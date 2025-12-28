@@ -1,6 +1,6 @@
 import pygame
 import random
-import heapq  # Import the heapq module for efficient priority queue
+import heapq
 from collections import deque
 
 GRID_SIZE = 15
@@ -15,10 +15,9 @@ pygame.init()
 screen = pygame.display.set_mode((GRID_SIZE * CELL_SIZE, GRID_SIZE * CELL_SIZE))
 clock = pygame.time.Clock()
 
-# Define the Snake class
 class Snake:
     def __init__(self):
-        # Initialize the snake with length 1, starting position in the middle of the grid, and a random initial direction
+        # Initialize the snake
         self.length = 1
         self.positions = [((GRID_SIZE // 2), (GRID_SIZE // 2))]
         self.direction = random.choice(["up", "down", "left", "right"])
@@ -29,66 +28,66 @@ class Snake:
             pygame.draw.rect(surface, (0, 255, 0), (p[0] * CELL_SIZE, p[1] * CELL_SIZE, CELL_SIZE, CELL_SIZE))
 
     def move(self, food):
-        # Move the snake based on the A* algorithm
         head_x, head_y = self.positions[0]
         food_x, food_y = food.x // CELL_SIZE, food.y // CELL_SIZE
 
-        # Use A* algorithm for pathfinding
         path = self.find_path_to_food(food)
         if path:
-            next_position = path[0]
-            x, y = next_position
-            # Update the direction based on the next position
-            if x < head_x:
-                self.direction = "left"
-            elif x > head_x:
-                self.direction = "right"
-            elif y < head_y:
-                self.direction = "up"
-            elif y > head_y:
-                self.direction = "down"
+            self.update_direction(head_x, head_y, path[0])
 
-        # Calculate the new head position based on the current direction
-        x, y = self.positions[0]
-        new = self.get_next_position((x, y), self.direction)
+        new = self.calculate_new_position()
 
-        # Handle collisions and choose a different direction if necessary
-        if not (0 <= new[0] < GRID_SIZE and 0 <= new[1] < GRID_SIZE) or new in self.positions[1:]:
-            directions = ["up", "down", "left", "right"]
-            directions.remove(self.direction)
-            for direction in directions:
-                next_position = self.get_next_position((x, y), direction)
-                if 0 <= next_position[0] < GRID_SIZE and 0 <= next_position[1] < GRID_SIZE and next_position not in self.positions:
-                    self.direction = direction
-                    new = next_position
-                    break
+        if not self.is_valid_move(new):
+            new = self.handle_collision(head_x, head_y)
 
-        # Check for collisions again after updating the direction
-        if not (0 <= new[0] < GRID_SIZE and 0 <= new[1] < GRID_SIZE) or new in self.positions[1:]:
-            print("Snake length:", self.length)
+        if not self.is_valid_move(new):
+            print("Game Over. Snake length:", self.length)
             pygame.quit()
             quit()
 
-        # Insert the new head position at the beginning of the snake's positions
         self.positions.insert(0, new)
+        self.check_food_collision(food, food_x, food_y)
 
-        # Check if the snake has eaten the food
+    def update_direction(self, head_x, head_y, next_position):
+        x, y = next_position
+        if x < head_x:
+            self.direction = "left"
+        elif x > head_x:
+            self.direction = "right"
+        elif y < head_y:
+            self.direction = "up"
+        elif y > head_y:
+            self.direction = "down"
+
+    def calculate_new_position(self):
+        x, y = self.positions[0]
+        return self.get_next_position((x, y), self.direction)
+
+    def is_valid_move(self, position):
+        return (0 <= position[0] < GRID_SIZE and 0 <= position[1] < GRID_SIZE) and position not in self.positions[1:]
+
+    def handle_collision(self, head_x, head_y):
+        directions = ["up", "down", "left", "right"]
+        directions.remove(self.direction)
+        for direction in directions:
+            next_position = self.get_next_position((head_x, head_y), direction)
+            if self.is_valid_move(next_position):
+                self.direction = direction
+                return next_position
+        return None
+
+    def check_food_collision(self, food, food_x, food_y):
         if self.positions[0][0] == food_x and self.positions[0][1] == food_y:
-            # Increase the length of the snake, and move the food to a random position
             self.length += 1
             food.x = random.randint(0, GRID_SIZE - 1) * CELL_SIZE
             food.y = random.randint(0, GRID_SIZE - 1) * CELL_SIZE
-        else:
-            # If the snake hasn't eaten the food, remove the last position to maintain the snake's length
-            if len(self.positions) > self.length:
-                self.positions.pop()
+        elif len(self.positions) > self.length:
+            self.positions.pop()
 
     def find_path_to_food(self, food):
-        # Find the path from the snake's head to the food using the A* algorithm
         start = self.positions[0]
         goal = (food.x // CELL_SIZE, food.y // CELL_SIZE)
 
-        # Implement A* algorithm with priority queue
         visited = set()
         heap = [(0, start, [])]
 
@@ -106,7 +105,7 @@ class Snake:
             for next_direction in ["up", "down", "left", "right"]:
                 next_node = self.get_next_position(current, next_direction)
 
-                if not (0 <= next_node[0] < GRID_SIZE and 0 <= next_node[1] < GRID_SIZE) or next_node in visited:
+                if not self.is_valid_node(next_node, visited):
                     continue
 
                 new_path = path + [next_node]
@@ -115,8 +114,10 @@ class Snake:
 
         return None
 
+    def is_valid_node(self, node, visited):
+        return (0 <= node[0] < GRID_SIZE and 0 <= node[1] < GRID_SIZE) and node not in visited
+
     def get_next_position(self, current, direction):
-        # Calculate the next position based on the current position and direction
         x, y = current
         if direction == "up":
             return x, y - 1
@@ -127,41 +128,29 @@ class Snake:
         elif direction == "right":
             return x + 1, y
 
-# Heuristic function for A* algorithm
 def heuristic(a, b):
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
-# Draw the grid on the game surface
 def draw_grid(surface):
-    for i in range(0, GRID_SIZE):
-        for j in range(0, GRID_SIZE):
+    for i in range(GRID_SIZE):
+        for j in range(GRID_SIZE):
             pygame.draw.rect(surface, (255, 255, 255), (i * CELL_SIZE, j * CELL_SIZE, CELL_SIZE, CELL_SIZE), 1)
 
-# Create an instance of the Snake class
 snake = Snake()
-
-# Create the initial food position
 food = pygame.Rect(random.randint(0, GRID_SIZE - 1) * CELL_SIZE, random.randint(0, GRID_SIZE - 1) * CELL_SIZE, CELL_SIZE, CELL_SIZE)
 
-# Game loop
 running = True
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
 
-    # Fill the screen with a black background
     screen.fill((0, 0, 0))
-
     draw_grid(screen)
-
     snake.draw(screen)
     pygame.draw.rect(screen, (255, 0, 0), food)
-
     snake.move(food)
-
     pygame.display.flip()
-
     pygame.time.delay(DELAY)
     clock.tick(FPS)
 
